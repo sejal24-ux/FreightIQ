@@ -470,6 +470,7 @@ def _add_past_average_and_trend(
     return df
 
 
+
 def create_features(
     df: pd.DataFrame,
     entity_columns: Optional[Sequence[str]] = None,
@@ -478,22 +479,26 @@ def create_features(
     """
     Create time-based, operational and entity-aware time-series features.
 
-    Parameters
-    ----------
-    entity_columns : columns that identify one series (default:
-        DEFAULT_ENTITY_COLUMNS that exist in df). Use the same value for
-        training and prediction.
-    require_target : raise if the freight-rate column is missing instead of
-        silently skipping the freight history features.
+    Historical features are calculated chronologically, but the final
+    dataframe is restored to its original input row order.
 
-    Output is chronologically sorted with a fresh RangeIndex. Categorical
-    columns are NOT encoded here.
+    This ensures features remain aligned with separately generated targets.
     """
 
     validate_freight_data(df, require_target=require_target)
+
     df = df.copy()
 
+    # Preserve original row identity
+    row_id = "_original_row_id"
+
+    if row_id in df.columns:
+        raise ValueError(f"Reserved column already exists: {row_id}")
+
+    df[row_id] = np.arange(len(df))
+
     has_date = DATE_COLUMN in df.columns
+
     if has_date:
         df = _clean_dates(df)
 
@@ -502,32 +507,47 @@ def create_features(
     if has_date:
         columns = _resolve_entity_columns(df, entity_columns)
         df = _add_entity_id(df, columns)
-        # Stable sort: chronological, ties broken by entity.
-        df = df.sort_values([DATE_COLUMN, _ENTITY_ID], kind="mergesort").reset_index(
-            drop=True
-        )
+
+        # Sort chronologically for correct historical calculations
+        df = df.sort_values(
+            [DATE_COLUMN, _ENTITY_ID],
+            kind="mergesort"
+        ).reset_index(drop=True)
+
         df = _add_calendar_features(df)
 
     if "month" in df.columns:
-        df["is_peak_season"] = df["month"].isin([6, 7, 8, 9]).astype(int)
+        df["is_peak_season"] = (
+            df["month"].isin([6, 7, 8, 9]).astype(int)
+        )
 
     df = _add_operational_features(df)
 
-    # History features need chronological order, so they require a date.
+    # Calculate historical features using past observations only
     if has_date:
+
         if TARGET_COLUMN in df.columns:
             df = _add_freight_history_features(df)
 
-            if len(df) > 1 and (df["freight_rate_history_count"] >= MIN_HISTORY_OBS).mean() < 0.5:
+            if (
+                len(df) > 1
+                and (
+                    df["freight_rate_history_count"] >= MIN_HISTORY_OBS
+                ).mean() < 0.5
+            ):
                 warnings.warn(
-                    f"Most rows have fewer than {MIN_HISTORY_OBS} prior observations "
-                    "for their entity, so lag/rolling features are sparse. Consider a "
-                    "coarser key via select_entity_columns()."
+                    f"Most rows have fewer than {MIN_HISTORY_OBS} "
+                    "prior observations for their entity. "
+                    "Consider a coarser key using "
+                    "select_entity_columns()."
                 )
 
         if "demand_index" in df.columns:
             df = _add_past_average_and_trend(
-                df, "demand_index", "demand_ma_7", "demand_trend"
+                df,
+                "demand_index",
+                "demand_ma_7",
+                "demand_trend"
             )
 
         df = _add_past_average_and_trend(
@@ -535,16 +555,28 @@ def create_features(
             "fuel_price_usd_per_tonne",
             "fuel_price_ma_7",
             "fuel_price_trend",
-            lag_name="fuel_price_lag_1",
+            lag_name="fuel_price_lag_1"
         )
 
         df = _add_past_average_and_trend(
-            df, "port_congestion_index", "congestion_ma_7", "congestion_trend"
+            df,
+            "port_congestion_index",
+            "congestion_ma_7",
+            "congestion_trend"
         )
 
         df = df.drop(columns=[_ENTITY_ID])
 
-    return df
+    # Restore the original input row order
+    df = df.sort_values(
+        row_id,
+        kind="stable"
+    )
+
+    df = df.drop(columns=[row_id])
+
+    return df.reset_index(drop=True)
+
 
 
 # ============================================================
@@ -630,32 +662,70 @@ def add_horizon_targets(
 # PREPARE FORECASTING DATA
 # ============================================================
 
-def _impute_numeric(df: pd.DataFrame) -> pd.DataFrame:
+
+def fit_numeric_imputer(df: pd.DataFrame) -> pd.Series:
     """
-    Type-aware imputation (replaces the old blanket fillna(0)):
-      * horizon targets      -> never filled
-      * trend/momentum/gap   -> 0 ("no observed change")
-      * everything else      -> column median, 0 only if the column is all NaN
-    Imputed lag/MA values are placeholders, not real history; the
-    freight_rate_history_count column tells the model which rows have none.
-    For a strict evaluation, fit these medians on the training split only.
+    Calculate imputation values using the supplied training data only.
+    Horizon target columns are never included.
     """
+
     feature_columns = [
-        column for column in df.columns if not column.startswith(HORIZON_TARGET_PREFIX)
+        column
+        for column in df.columns
+        if not column.startswith(HORIZON_TARGET_PREFIX)
     ]
 
     fill_values = df[feature_columns].median().fillna(0)
+
     for column in NEUTRAL_ZERO_COLUMNS:
         if column in fill_values.index:
             fill_values[column] = 0
 
-    return df.fillna(fill_values)
+    return fill_values
+
+
+def apply_numeric_imputer(
+    df: pd.DataFrame,
+    fill_values: pd.Series,
+) -> pd.DataFrame:
+    """
+    Apply previously fitted imputation values without recalculating medians.
+    """
+
+    df = df.copy()
+
+    feature_columns = [
+        column for column in df.columns
+        if not column.startswith(HORIZON_TARGET_PREFIX)
+    ]
+
+    aligned_values = fill_values.reindex(feature_columns).fillna(0)
+
+    df[feature_columns] = df[feature_columns].fillna(aligned_values)
+
+    return df
+
+
+def _impute_numeric(
+    df: pd.DataFrame,
+    fill_values: Optional[pd.Series] = None,
+) -> pd.DataFrame:
+    """
+    Backward-compatible imputation helper.
+    """
+
+    if fill_values is None:
+        fill_values = fit_numeric_imputer(df)
+
+    return apply_numeric_imputer(df, fill_values)
 
 
 def prepare_forecasting_data(
     df: pd.DataFrame,
     entity_columns: Optional[Sequence[str]] = None,
     target_horizons: Optional[Sequence[int]] = None,
+    impute: bool = True,
+    imputation_values: Optional[pd.Series] = None,
 ) -> pd.DataFrame:
     """
     Prepare data for machine-learning models (numeric, one-hot encoded).
@@ -689,8 +759,10 @@ def prepare_forecasting_data(
     df = df.apply(pd.to_numeric, errors="coerce")
     df = df.replace([np.inf, -np.inf], np.nan)
 
-    return _impute_numeric(df)
+    if not impute:
+        return df
 
+    return _impute_numeric(df, imputation_values)
 
 # ============================================================
 # FEATURE COLUMNS

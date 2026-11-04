@@ -1,0 +1,256 @@
+
+.settings-page {
+    width: 100%;
+  }
+  
+  .settings-intro {
+    margin-bottom: 25px;
+  }
+  
+  .settings-eyebrow {
+    color: #579dff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    margin-bottom: 9px;
+  }
+  
+  .settings-intro h2 {
+    color: #e8edf5;
+    font-size: 24px;
+  }
+  
+  .settings-intro p {
+    color: #899bb1;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  
+  .settings-card {
+    background: #111d2e;
+    border: 1px solid #26374d;
+    border-radius: 11px;
+    padding: 23px;
+    margin-bottom: 20px;
+  }
+  
+  .settings-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 22px;
+  }
+  
+  .settings-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 43px;
+    height: 43px;
+    border-radius: 9px;
+    background: #1b3557;
+    color: #70aaff;
+  }
+  
+  .settings-card-heading h3 {
+    color: #e8edf5;
+    font-size: 14px;
+  }
+  
+  .settings-card-heading p {
+    color: #899bb1;
+    font-size: 10px;
+    margin-top: 6px;
+  }
+  
+  .settings-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px;
+  }
+  
+  .settings-form label {
+    display: grid;
+    gap: 8px;
+    color: #aebdd0;
+    font-size: 11px;
+  }
+  
+  .settings-form input,
+  .settings-form select {
+    width: 100%;
+    height: 43px;
+    padding: 0 12px;
+    border-radius: 7px;
+    outline: none;
+    background: #0c1727;
+    border: 1px solid #30415a;
+    color: #e8edf5;
+    font-size: 11px;
+  }
+  
+  .settings-form input:focus,
+  .settings-form select:focus {
+    border-color: #579dff;
+  }
+  
+  .settings-form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+  }
+  
+  .settings-primary-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 17px;
+    border-radius: 7px;
+    border: 1px solid #347de0;
+    background: #347de0;
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  
+  .settings-primary-button:hover {
+    background: #438cf0;
+  }
+  
+  .settings-primary-button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  
+  .settings-success,
+  .settings-error {
+    padding: 13px 15px;
+    border-radius: 7px;
+    margin-bottom: 18px;
+    font-size: 11px;
+  }
+  
+  .settings-success {
+    color: #65d6a8;
+    background: #173b34;
+  }
+  
+  .settings-error {
+    color: #ffaaaa;
+    background: #44232b;
+  }
+  
+  .notification-settings {
+    display: grid;
+    gap: 0;
+  }
+  
+  .notification-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 16px 0;
+    border-bottom: 1px solid #26374d;
+  }
+  
+  .notification-option:last-child {
+    border-bottom: none;
+  }
+  
+  .notification-option strong {
+    display: block;
+    color: #dce5f0;
+    font-size: 12px;
+  }
+  
+  .notification-option small {
+    display: block;
+    color: #899bb1;
+    font-size: 10px;
+    margin-top: 6px;
+  }
+  
+  .notification-option input {
+    width: 17px;
+    height: 17px;
+    accent-color: #347de0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  
+  .settings-hint {
+    grid-column: 1 / -1;
+    color: #71849e;
+    font-size: 10px;
+    line-height: 1.6;
+  }
+  
+  .about-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+  }
+  
+  .about-grid div {
+    background: #0c1727;
+    border: 1px solid #26374d;
+    border-radius: 8px;
+    padding: 16px;
+  }
+  
+  .about-grid small {
+    display: block;
+    color: #899bb1;
+    font-size: 10px;
+    margin-bottom: 8px;
+  }
+  
+  .about-grid strong {
+    color: #e8edf5;
+    font-size: 12px;
+  }
+  
+  .settings-loading {
+    min-height: 250px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    color: #899bb1;
+    font-size: 12px;
+  }
+  
+  .settings-spinner {
+    animation: settings-spin 1s linear infinite;
+  }
+  
+  @keyframes settings-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  
+  @media (max-width: 700px) {
+    .settings-form {
+      grid-template-columns: 1fr;
+    }
+  
+    .settings-form-actions {
+      grid-column: auto;
+    }
+  
+    .about-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  
+  @media (max-width: 420px) {
+    .about-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  

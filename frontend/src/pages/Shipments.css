@@ -1,0 +1,272 @@
+
+.shipments-page {
+    width: 100%;
+  }
+  
+  .shipments-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 25px;
+  }
+  
+  .shipments-heading h2 {
+    font-size: 25px;
+    margin: 0;
+    color: #e8edf5;
+  }
+  
+  .shipments-subtitle {
+    color: #899bb1;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  
+  .shipment-actions {
+    display: flex;
+    gap: 10px;
+  }
+  
+  .refresh-button,
+  .add-shipment-button,
+  .cancel-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 15px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  
+  .refresh-button,
+  .cancel-button {
+    background: #172438;
+    border: 1px solid #30415a;
+    color: #aebdd0;
+  }
+  
+  .add-shipment-button {
+    background: #347de0;
+    color: white;
+    border: 1px solid #347de0;
+  }
+  
+  .add-shipment-button:hover {
+    background: #438cf0;
+  }
+  
+  .add-shipment-button:disabled {
+    opacity: .6;
+    cursor: wait;
+  }
+  
+  .shipment-form-panel,
+  .shipment-summary,
+  .shipment-table-panel {
+    background: #111d2e;
+    border: 1px solid #26374d;
+    border-radius: 11px;
+    padding: 22px;
+    margin-bottom: 19px;
+  }
+  
+  .shipment-form-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #70aaff;
+    margin-bottom: 22px;
+  }
+  
+  .shipment-form-title h3,
+  .shipment-table-heading h3 {
+    color: #e8edf5;
+    font-size: 14px;
+  }
+  
+  .shipment-form-title p,
+  .shipment-table-heading p {
+    color: #8495ab;
+    font-size: 10px;
+    margin-top: 6px;
+  }
+  
+  .shipment-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px;
+  }
+  
+  .shipment-form label {
+    display: grid;
+    gap: 8px;
+    color: #aebdd0;
+    font-size: 11px;
+  }
+  
+  .shipment-form input,
+  .shipment-form select {
+    width: 100%;
+    height: 43px;
+    padding: 0 12px;
+    border-radius: 7px;
+    outline: none;
+    background: #0c1727;
+    border: 1px solid #30415a;
+    color: #e8edf5;
+    font-size: 11px;
+  }
+  
+  .shipment-form input:focus,
+  .shipment-form select:focus {
+    border-color: #579dff;
+  }
+  
+  .shipment-form input::placeholder {
+    color: #65778e;
+  }
+  
+  .shipment-form select option {
+    background: #111d2e;
+  }
+  
+  .shipment-form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 5px;
+  }
+  
+  .shipment-summary {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    width: fit-content;
+    min-width: 220px;
+  }
+  
+  .summary-icon {
+    background: #1b3557;
+    color: #70aaff;
+    border-radius: 9px;
+    padding: 12px;
+  }
+  
+  .shipment-summary small {
+    color: #899bb1;
+    font-size: 10px;
+  }
+  
+  .shipment-summary h3 {
+    color: white;
+    font-size: 23px;
+    margin-top: 4px;
+  }
+  
+  .shipment-table-heading {
+    margin-bottom: 20px;
+  }
+  
+  .shipment-table-scroll {
+    overflow-x: auto;
+  }
+  
+  .shipment-table-scroll table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    text-align: left;
+  }
+  
+  .shipment-table-scroll th {
+    background: #19283d;
+    color: #91a3ba;
+    padding: 14px 12px;
+    font-size: 10px;
+  }
+  
+  .shipment-table-scroll td {
+    padding: 16px 12px;
+    border-bottom: 1px solid #26364b;
+    color: #c4cfdd;
+    font-size: 10px;
+  }
+  
+  .shipment-table-scroll td svg {
+    vertical-align: middle;
+    color: #70aaff;
+  }
+  
+  .shipment-record-id {
+    color: #70aaff !important;
+    font-weight: 700;
+  }
+  
+  .shipment-empty {
+    min-height: 210px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #71849e;
+    gap: 12px;
+    text-align: center;
+  }
+  
+  .shipment-empty h3 {
+    color: #dce5f0;
+    font-size: 14px;
+  }
+  
+  .shipment-empty p,
+  .shipment-message {
+    font-size: 11px;
+    color: #899bb1;
+  }
+  
+  .shipment-message {
+    padding: 35px 0;
+    text-align: center;
+  }
+  
+  .shipment-success,
+  .shipment-error {
+    padding: 12px 15px;
+    border-radius: 7px;
+    margin-bottom: 17px;
+    font-size: 11px;
+  }
+  
+  .shipment-success {
+    color: #65d6a8;
+    background: #173b34;
+  }
+  
+  .shipment-error {
+    color: #ffaaaa;
+    background: #44232b;
+  }
+  
+  @media (max-width: 650px) {
+    .shipments-heading {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  
+    .shipment-form {
+      grid-template-columns: 1fr;
+    }
+  
+    .shipment-form-actions {
+      grid-column: auto;
+    }
+  
+    .shipment-actions {
+      width: 100%;
+    }
+  }
+  

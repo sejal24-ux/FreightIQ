@@ -1,3 +1,4 @@
+
 # ============================================================
 # SIH26006 - Freight Forecasting Model
 # Random Forest based forecasting engine
@@ -9,7 +10,11 @@ import numpy as np
 import pandas as pd
 
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score,
+)
 
 from config import (
     DATA_FILE,
@@ -23,6 +28,8 @@ from utils.preprocessing import (
     load_data,
     clean_data,
     prepare_forecasting_data,
+    fit_numeric_imputer,
+    apply_numeric_imputer,
 )
 
 
@@ -68,7 +75,6 @@ def create_horizon_targets(df):
             "Resolve duplicates before training."
         )
 
-    # Keep a stable row identifier to preserve alignment.
     df["_row_id"] = np.arange(len(df))
 
     targets = df[
@@ -78,10 +84,9 @@ def create_horizon_targets(df):
     result = df.copy()
 
     for horizon in FORECAST_HORIZONS:
+
         future = targets.copy()
 
-        # Shift each observed date forward by the forecast horizon.
-        # A match means the rate is observed exactly horizon days later.
         future["date"] = (
             future["date"] - pd.to_timedelta(horizon, unit="D")
         )
@@ -144,8 +149,8 @@ def train_forecasting_models(df):
     """
     Train separate models for each forecast horizon.
 
-    Uses a chronological date split. Training observations whose
-    future targets reach the test period are excluded.
+    Uses chronological splitting and fits imputation values
+    exclusively on each horizon's training data.
     """
 
     df = df.copy()
@@ -165,9 +170,11 @@ def train_forecasting_models(df):
     # Generate calendar-based targets.
     targeted_df = create_horizon_targets(df)
 
-    # Generate features from historical data.
-    # Target columns are not part of the feature matrix.
-    X_all = prepare_forecasting_data(df)
+    # Generate features without imputing the full dataset.
+    X_all = prepare_forecasting_data(
+        df,
+        impute=False,
+    )
 
     if len(X_all) != len(targeted_df):
         raise ValueError(
@@ -177,8 +184,7 @@ def train_forecasting_models(df):
 
     X_all = X_all.reset_index(drop=True)
 
-    # Use unique dates rather than row count because multiple
-    # entities have observations on each date.
+    # Chronological train/test split.
     unique_dates = np.array(sorted(df["date"].unique()))
 
     if len(unique_dates) < 10:
@@ -187,7 +193,11 @@ def train_forecasting_models(df):
         )
 
     split_index = int(len(unique_dates) * 0.80)
-    split_index = min(max(split_index, 1), len(unique_dates) - 1)
+
+    split_index = min(
+        max(split_index, 1),
+        len(unique_dates) - 1,
+    )
 
     test_start_date = pd.Timestamp(unique_dates[split_index])
 
@@ -197,14 +207,20 @@ def train_forecasting_models(df):
     print(f"Test starts   : {test_start_date.date()}")
 
     models = {}
+    imputation_values = {}
+
     feature_columns = X_all.columns.tolist()
 
     for horizon in FORECAST_HORIZONS:
+
         target_column = f"target_{horizon}d"
 
-        y = targeted_df[target_column] - df["freight_rate_usd_per_mt"]
+        y = (
+            targeted_df[target_column]
+            - df["freight_rate_usd_per_mt"]
+        )
 
-        # The training target must be known before the test period.
+        # Exclude training targets reaching the test period.
         training_cutoff = (
             test_start_date - pd.Timedelta(days=horizon)
         )
@@ -214,24 +230,40 @@ def train_forecasting_models(df):
             & y.notna()
         )
 
-        # Test forecast origins begin at the chronological boundary.
         test_mask = (
             (df["date"] >= test_start_date)
             & y.notna()
         )
 
-        X_train = X_all.loc[train_mask].copy()
+        X_train_raw = X_all.loc[train_mask].copy()
         y_train = y.loc[train_mask].copy()
 
-        X_test = X_all.loc[test_mask].copy()
+        X_test_raw = X_all.loc[test_mask].copy()
         y_test = y.loc[test_mask].copy()
 
-        if X_train.empty or X_test.empty:
+        if X_train_raw.empty or X_test_raw.empty:
             raise ValueError(
                 f"Insufficient data for the {horizon}-day horizon. "
-                f"Training samples: {len(X_train)}, "
-                f"testing samples: {len(X_test)}."
+                f"Training samples: {len(X_train_raw)}, "
+                f"testing samples: {len(X_test_raw)}."
             )
+
+        # Fit imputer only on training data.
+        fill_values = fit_numeric_imputer(X_train_raw)
+
+        # Apply the same imputer to training and testing data.
+        X_train = apply_numeric_imputer(
+            X_train_raw,
+            fill_values,
+        )
+
+        X_test = apply_numeric_imputer(
+            X_test_raw,
+            fill_values,
+        )
+
+        # Store horizon-specific imputation values.
+        imputation_values[horizon] = fill_values
 
         print(f"\nTraining {horizon}-day forecasting model...")
         print(f"Training cutoff: {training_cutoff.date()}")
@@ -252,27 +284,28 @@ def train_forecasting_models(df):
         print(f"R2   : {r2:.3f}")
 
         models[horizon] = model
-                # Display top 15 feature importances
+
+        # Display top 15 feature importances.
         print(f"\nTop 15 features for {horizon}-day forecast:")
 
         importance = sorted(
             zip(feature_columns, model.feature_importances_),
             key=lambda item: item[1],
-            reverse=True
+            reverse=True,
         )
 
         for feature, score in importance[:15]:
             print(f"{feature}: {score:.4f}")
 
-    return models, feature_columns
+    return models, feature_columns, imputation_values
 
 
 # ------------------------------------------------------------
 # SAVE MODELS
 # ------------------------------------------------------------
 
-def save_models(models, feature_columns):
-    """Save trained models and feature metadata."""
+def save_models(models, feature_columns, imputation_values):
+    """Save trained models, feature metadata and fitted imputers."""
 
     model_directory = os.path.dirname(str(MODEL_FILE))
 
@@ -283,6 +316,7 @@ def save_models(models, feature_columns):
         "models": models,
         "feature_columns": feature_columns,
         "horizons": FORECAST_HORIZONS,
+        "imputation_values": imputation_values,
     }
 
     joblib.dump(model_bundle, MODEL_FILE)
@@ -408,21 +442,27 @@ def predict_forecast(
         vessel_type=vessel_type,
     )
 
-    # Calculate features using the full history first.
-    X_history = prepare_forecasting_data(history)
+    # Generate historical features without fitting a new imputer.
+    X_history = prepare_forecasting_data(
+        history,
+        impute=False,
+    )
 
     if X_history.empty:
         raise ValueError("Could not generate prediction features.")
 
-    # Select the most recent feature row only after engineering.
-    X_latest = X_history.tail(1).copy()
+    # Select the most recent feature row.
+    X_latest_raw = X_history.tail(1).copy()
 
     feature_columns = model_bundle["feature_columns"]
 
-    X_latest = X_latest.reindex(
-        columns=feature_columns,
-        fill_value=0,
-    )
+    imputation_values = model_bundle.get("imputation_values")
+
+    if imputation_values is None:
+        raise ValueError(
+            "This model bundle does not contain fitted imputation "
+            "values. Please retrain the forecasting models."
+        )
 
     current_rate = get_current_rate(
         df,
@@ -435,9 +475,28 @@ def predict_forecast(
     forecasts = {}
 
     for horizon, model in model_bundle["models"].items():
+
+        fill_values = imputation_values[int(horizon)]
+
+        # Reuse the imputer saved during model training.
+        X_latest = apply_numeric_imputer(
+            X_latest_raw,
+            fill_values,
+        )
+
+        X_latest = X_latest.reindex(
+            columns=feature_columns,
+            fill_value=0,
+        )
+
         predicted_change = model.predict(X_latest)[0]
+
         predicted_rate = current_rate + predicted_change
-        forecasts[int(horizon)] = round(float(predicted_rate), 2)
+
+        forecasts[int(horizon)] = round(
+            float(predicted_rate),
+            2,
+        )
 
     return {
         "current_rate": round(float(current_rate), 2),
@@ -470,9 +529,15 @@ def train_model():
 
     print("\nTraining forecasting models...")
 
-    models, feature_columns = train_forecasting_models(df)
+    models, feature_columns, imputation_values = (
+        train_forecasting_models(df)
+    )
 
-    save_models(models, feature_columns)
+    save_models(
+        models,
+        feature_columns,
+        imputation_values,
+    )
 
     print("\n" + "=" * 60)
     print("TRAINING COMPLETED SUCCESSFULLY")
